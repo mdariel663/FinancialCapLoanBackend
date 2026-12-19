@@ -1,15 +1,25 @@
-from sqlalchemy import create_engine, Column, Integer, String, Float, JSON, DateTime
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-DATABASE_URL = "sqlite:///./test.db"
+from .core.config import get_settings
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
-SessionLocal = sessionmaker(bind=engine)
 
+_settings = get_settings()
+_connect_args = {"check_same_thread": False} if _settings.database_url.startswith("sqlite") else {}
+
+# Engine and session factory are process-wide singletons; sessions themselves are request-scoped.
+engine = create_engine(_settings.database_url, connect_args=_connect_args)
+if _settings.database_url.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def enable_sqlite_foreign_keys(connection, _):
+        cursor = connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
-# Función para obtener sesión
+
 def get_db():
     db = SessionLocal()
     try:

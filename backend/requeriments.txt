@@ -4,4 +4,3 @@ sqlalchemy
 pydantic
 bcrypt
 python-multipart
-sqlite
